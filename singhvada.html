@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Singh Vada Pav</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: linear-gradient(to bottom, #fff8e1, #fff);
+      color: #333;
+    }
+    header {
+      background: #ffb300;
+      padding: 1rem;
+      text-align: center;
+      color: white;
+      font-size: 1.5rem;
+      font-weight: bold;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 1rem;
+    }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    .item {
+      background: white;
+      border-radius: 10px;
+      padding: 1rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      position: relative;
+    }
+    .item h3 { margin: 0 0 0.5rem; }
+    .price {
+      font-weight: bold;
+      color: #e65100;
+    }
+    .admin-controls button {
+      margin: 0.2rem;
+      padding: 0.3rem 0.6rem;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .admin-controls button.edit { background: #2196f3; color: white; }
+    .admin-controls button.delete { background: #f44336; color: white; }
+    .admin-panel {
+      display: none;
+      margin-top: 1.5rem;
+      padding: 1rem;
+      background: #fff3cd;
+      border-radius: 8px;
+    }
+    .admin-panel input, .admin-panel textarea {
+      display: block;
+      width: 100%;
+      margin: 0.4rem 0;
+      padding: 0.5rem;
+    }
+    .thanks-popup {
+      position: fixed;
+      top:0; left:0; right:0; bottom:0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.5);
+    }
+    .thanks-box {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 10px;
+      text-align: center;
+      max-width: 300px;
+    }
+    footer {
+      text-align: center;
+      padding: 1rem;
+      font-size: 0.9rem;
+      color: #555;
+      margin-top: 2rem;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .top-bar input {
+      padding: 0.4rem;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    .admin-btn {
+      background: #333;
+      color: white;
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .admin-btn.active { background: #d32f2f; }
+  </style>
+</head>
+<body>
+  <header>Singh Vada Pav — Fresh. Spicy. Street-style Comfort Food.</header>
+  <div class="container">
+    <div class="top-bar">
+      <input type="text" id="search" placeholder="Search menu..."/>
+      <button class="admin-btn" onclick="toggleAdmin()">Admin</button>
+    </div>
+    <div id="menu" class="menu-grid"></div>
+
+    <div class="admin-panel" id="adminPanel">
+      <h3 id="formTitle">Add Menu Item</h3>
+      <input type="text" id="itemName" placeholder="Name"/>
+      <input type="number" id="itemPrice" placeholder="Price"/>
+      <input type="text" id="itemCategory" placeholder="Category"/>
+      <textarea id="itemDesc" placeholder="Description"></textarea>
+      <button onclick="saveItem()">Save Item</button>
+    </div>
+  </div>
+
+  <div class="thanks-popup" id="thanksPopup" style="display:none;">
+    <div class="thanks-box">
+      <h2>Thanks for visiting!</h2>
+      <p>Welcome to Singh Vada Pav. Password for admin: <b>singh123</b></p>
+      <button onclick="closeThanks()">Continue</button>
+    </div>
+  </div>
+
+  <footer>© <span id="year"></span> Singh Vada Pav — Made with ❤️</footer>
+
+<script>
+const defaultMenu = [
+  { id: 1, name: "Classic Vada Pav", price: 35, desc: "Spicy potato fritter in a soft pav", category: "Vada Pav" },
+  { id: 2, name: "Cheese Vada Pav", price: 55, desc: "Melty cheese + classic masala", category: "Vada Pav" },
+  { id: 3, name: "Masala Fries", price: 80, desc: "Crispy fries tossed with special masala", category: "Sides" },
+];
+
+let menu = JSON.parse(localStorage.getItem("singh_menu_html")) || defaultMenu;
+let isAdmin = false;
+let editingId = null;
+
+function renderMenu() {
+  const menuDiv = document.getElementById("menu");
+  const search = document.getElementById("search").value.toLowerCase();
+  menuDiv.innerHTML = "";
+  menu.filter(item =>
+    (item.name+item.desc+item.category).toLowerCase().includes(search)
+  ).forEach(item => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `
+      <h3>${item.name}</h3>
+      <div class="price">₹${item.price}</div>
+      <p>${item.desc}</p>
+      <small>${item.category}</small>
+    `;
+    if (isAdmin) {
+      const controls = document.createElement("div");
+      controls.className = "admin-controls";
+      controls.innerHTML = `
+        <button class="edit" onclick="editItem(${item.id})">Edit</button>
+        <button class="delete" onclick="deleteItem(${item.id})">Delete</button>
+      `;
+      div.appendChild(controls);
+    }
+    menuDiv.appendChild(div);
+  });
+}
+
+function toggleAdmin() {
+  if (isAdmin) {
+    isAdmin = false;
+    document.querySelector(".admin-btn").classList.remove("active");
+    document.getElementById("adminPanel").style.display = "none";
+    renderMenu();
+  } else {
+    const pwd = prompt("Enter admin password:");
+    if (pwd === "singh123") {
+      isAdmin = true;
+      document.querySelector(".admin-btn").classList.add("active");
+      document.getElementById("adminPanel").style.display = "block";
+      renderMenu();
+    } else {
+      alert("Wrong password!");
+    }
+  }
+}
+
+function saveItem() {
+  const name = document.getElementById("itemName").value.trim();
+  const price = Number(document.getElementById("itemPrice").value);
+  const category = document.getElementById("itemCategory").value.trim();
+  const desc = document.getElementById("itemDesc").value.trim();
+  if (!name || isNaN(price)) return alert("Enter valid details!");
+  if (editingId) {
+    menu = menu.map(m => m.id === editingId ? {id: editingId, name, price, category, desc} : m);
+    editingId = null;
+    document.getElementById("formTitle").innerText = "Add Menu Item";
+  } else {
+    menu.unshift({id: Date.now(), name, price, category, desc});
+  }
+  localStorage.setItem("singh_menu_html", JSON.stringify(menu));
+  renderMenu();
+  document.getElementById("itemName").value = "";
+  document.getElementById("itemPrice").value = "";
+  document.getElementById("itemCategory").value = "";
+  document.getElementById("itemDesc").value = "";
+}
+
+function editItem(id) {
+  const item = menu.find(m => m.id === id);
+  if (!item) return;
+  editingId = id;
+  document.getElementById("formTitle").innerText = "Edit Menu Item";
+  document.getElementById("itemName").value = item.name;
+  document.getElementById("itemPrice").value = item.price;
+  document.getElementById("itemCategory").value = item.category;
+  document.getElementById("itemDesc").value = item.desc;
+}
+
+function deleteItem(id) {
+  if (!confirm("Delete this item?")) return;
+  menu = menu.filter(m => m.id !== id);
+  localStorage.setItem("singh_menu_html", JSON.stringify(menu));
+  renderMenu();
+}
+
+function closeThanks() {
+  document.getElementById("thanksPopup").style.display = "none";
+  localStorage.setItem("singh_thanks_seen", "true");
+}
+
+document.getElementById("search").addEventListener("input", renderMenu);
+document.getElementById("year").innerText = new Date().getFullYear();
+
+if (!localStorage.getItem("singh_thanks_seen")) {
+  document.getElementById("thanksPopup").style.display = "flex";
+}
+
+renderMenu();
+</script>
+</body>
+</html>
